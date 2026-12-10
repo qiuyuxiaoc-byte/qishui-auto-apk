@@ -4,14 +4,35 @@ on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      reason:
+        description: '本次构建备注'
+        required: false
+        default: '手动构建'
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: 校验源码与工程
+        run: |
+          set -e
+          echo "=== 原始 AScript 源码 ==="
+          ls -l source/qishuiAScriptProject/
+          test -f source/qishuiAScriptProject/__init__.py
+          echo "源码行数:"; wc -l source/qishuiAScriptProject/__init__.py
+          echo "=== 安卓工程 ==="
+          ls -l app/src/main/java/com/dsh/qishui/
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/res/xml/qishui_accessibility.xml
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -32,17 +53,41 @@ jobs:
           ls "$ANDROID_HOME/platforms" || true
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace --info
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Rename artifact
         run: |
+          set -e
           mkdir -p out
           cp app/build/outputs/apk/debug/app-debug.apk out/qishui-auto.apk
           ls -lh out
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging out/qishui-auto.apk \
+            | grep -E "package|launchable-activity|application-label" || true
+          sha256sum out/qishui-auto.apk | tee out/qishui-auto.apk.sha256
 
-      - name: Upload APK
+      - name: Upload APK（Actions artifact）
         uses: actions/upload-artifact@v4
         with:
           name: qishui-auto-apk
-          path: out/qishui-auto.apk
+          path: |
+            out/qishui-auto.apk
+            out/qishui-auto.apk.sha256
           if-no-files-found: error
+          retention-days: 30
+
+      - name: 发布 Release（可直链下载）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: 汽水助手 APK #${{ github.run_number }}
+          body: |
+            由 GitHub Actions 自动构建的安卓调试包（可安装，非正式签名）。
+
+            - 源码：wei6718189/qishuiAScriptProject（AScript/iOS 版业务链）
+            - 安卓实现：原生 AccessibilityService 移植
+            - 提交：${{ github.sha }}
+            - 直链：https://github.com/${{ github.repository }}/releases/latest/download/qishui-auto.apk
+          files: |
+            out/qishui-auto.apk
+            out/qishui-auto.apk.sha256
+          fail_on_unmatched_files: true
