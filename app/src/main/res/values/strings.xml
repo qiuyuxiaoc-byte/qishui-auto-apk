@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">汽水助手</string>
+    <string name="svc_label">汽水助手 自动看广告</string>
+    <string name="svc_desc">用于在汽水音乐里自动跳过开屏、自动观看激励广告并领取听歌时长。本服务只读取当前页面上的文字并模拟点击，不读取、不上传任何个人数据。</string>
+</resources>
