@@ -33,6 +33,9 @@ jobs:
           ls -l app/src/main/java/com/dsh/qishui/
           test -f app/src/main/AndroidManifest.xml
           test -f app/src/main/res/xml/qishui_accessibility.xml
+          echo "=== 固定签名 ==="
+          ls -l keystore/qishui.jks
+          test -f keystore/qishui.jks
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -55,14 +58,16 @@ jobs:
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Rename artifact
+      - name: 校验产物并打包
         run: |
           set -e
           mkdir -p out
           cp app/build/outputs/apk/debug/app-debug.apk out/qishui-auto.apk
           ls -lh out
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging out/qishui-auto.apk \
-            | grep -E "package|launchable-activity|application-label" || true
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          "$BT/aapt" dump badging out/qishui-auto.apk | grep -E "package|launchable-activity|application-label" || true
+          "$BT/apksigner" verify --print-certs out/qishui-auto.apk | head -20 || true
           sha256sum out/qishui-auto.apk | tee out/qishui-auto.apk.sha256
 
       - name: Upload APK（Actions artifact）
